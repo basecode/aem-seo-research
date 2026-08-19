@@ -99,22 +99,34 @@ const setup = async () => {
   }
 
   if (process.env.SPACECAT_SESSION_TOKEN) {
-    const lookupURL = options.baseURL.replace(/^(https?:\/\/)www\./, '$1');
-    const encodedURL = Buffer.from(lookupURL).toString('base64');
-    const siteResponse = await fetch(`${SPACECAT_API_BASE_URL}/sites/by-base-url/${encodedURL}`, {
-      headers: {
-        Authorization: `Bearer ${process.env.SPACECAT_SESSION_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-    });
-    if (siteResponse.ok) {
-      options.site = await siteResponse.json();
-      if (options.site.gitHubURL) {
-        options.hlxSiteURL = await gitHubURLToHlxSite(options.site.gitHubURL);
+    const lookupURLs = [options.baseURL];
+    const wwwStripped = options.baseURL.replace(/^(https?:\/\/)www\./, '$1');
+    if (wwwStripped !== options.baseURL) lookupURLs.push(wwwStripped);
+
+    let found = false;
+    for (const lookupURL of lookupURLs) {
+      const encodedURL = Buffer.from(lookupURL).toString('base64');
+      // eslint-disable-next-line no-await-in-loop
+      const siteResponse = await fetch(`${SPACECAT_API_BASE_URL}/sites/by-base-url/${encodedURL}`, {
+        headers: {
+          Authorization: `Bearer ${process.env.SPACECAT_SESSION_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (siteResponse.ok) {
+        // eslint-disable-next-line no-await-in-loop
+        options.site = await siteResponse.json();
+        if (options.site.gitHubURL) {
+          // eslint-disable-next-line no-await-in-loop
+          options.hlxSiteURL = await gitHubURLToHlxSite(options.site.gitHubURL);
+        }
+        console.log(`Site found in SpaceCat catalogue: ${options.baseURL}`);
+        found = true;
+        break;
       }
-      console.log(`Site found in SpaceCat catalogue: ${options.baseURL}`);
-    } else {
-      console.warn(`Site not found in SpaceCat catalogue (HTTP ${siteResponse.status}), continuing without SpaceCat metadata.`);
+    }
+    if (!found) {
+      console.warn(`Site not found in SpaceCat catalogue, continuing without SpaceCat metadata.`);
     }
   } else {
     console.warn('SPACECAT_SESSION_TOKEN not set, skipping SpaceCat lookup.');
