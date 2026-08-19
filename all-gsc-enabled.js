@@ -21,7 +21,7 @@ async function makeApiCall(method, url, data = null) {
     const response = await fetch(`${BASE_URL}${url}`, {
       method,
       headers: {
-        'x-api-key': process.env.SPACECAT_API_KEY,
+        Authorization: `Bearer ${process.env.SPACECAT_SESSION_TOKEN}`,
         'Content-Type': 'application/json',
       },
       ...(data ? { body: JSON.stringify(data) } : {}),

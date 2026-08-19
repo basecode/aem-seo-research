@@ -38,8 +38,8 @@ export function prodToDevUrl(pageUrl, { hlxSiteURL, devAuditURL }) {
 }
 
 export default class PageProvider {
-  constructor({ ahrefsClient, sitemap }, log = console) {
-    this.ahrefsClient = ahrefsClient;
+  constructor({ seoClient, sitemap }, log = console) {
+    this.seoClient = seoClient;
     this.sitemap = sitemap;
     this.log = log;
   }
@@ -49,9 +49,9 @@ export default class PageProvider {
       limit = 100, siteAuditURL, devAuditURL, hlxSiteURL,
     } = options || {};
 
-    if (this.ahrefsClient) {
+    if (this.seoClient) {
       try {
-        const response = await this.ahrefsClient.getTopPages(siteAuditURL, limit);
+        const response = await this.seoClient.getTopPages(siteAuditURL, { limit });
         if (response?.result?.pages) {
           return response?.result?.pages.map((page) => ({
             prodUrl: page.url,
@@ -59,7 +59,7 @@ export default class PageProvider {
           }));
         }
       } catch (error) {
-        this.log.error(`Failed to get pages from Ahrefs: ${error.message}`);
+        this.log.error(`Failed to get top pages from Semrush: ${error.message}`);
       }
     }
 

@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 import fs from 'fs';
-import SpaceCatSdk from 'spacecat-sdk/src/sdk.js';
+import { Buffer } from 'buffer';
+import fetch from 'node-fetch';
 import { json2csv } from 'json-2-csv';
 import path from 'path';
 import { composeAuditURL } from '@adobe/spacecat-shared-utils';
@@ -98,10 +99,15 @@ const setup = async () => {
   }
 
   console.log('Check if URL is qualified to be assessed. Needs to be part of spacecat catalogue');
-  const spaceCatSdk = new SpaceCatSdk(
-    { apiBaseUrl: SPACECAT_API_BASE_URL, apiKey: process.env.SPACECAT_API_KEY },
-  );
-  options.site = await spaceCatSdk.getSite(options.baseURL);
+  const encodedURL = Buffer.from(options.baseURL).toString('base64');
+  const siteResponse = await fetch(`${SPACECAT_API_BASE_URL}/sites/by-base-url/${encodedURL}`, {
+    headers: {
+      Authorization: `Bearer ${process.env.SPACECAT_SESSION_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+  });
+  if (!siteResponse.ok) throw new Error(`Failed to fetch site for ${options.baseURL}: HTTP ${siteResponse.status}`);
+  options.site = await siteResponse.json();
   if (options.site.gitHubURL) {
     options.hlxSiteURL = await gitHubURLToHlxSite(options.site.gitHubURL);
   }

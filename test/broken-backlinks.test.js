@@ -16,109 +16,66 @@ import chai from 'chai';
 import chaiAsPromised from 'chai-as-promised';
 import sinon from 'sinon';
 import sinonChai from 'sinon-chai';
-import nock from 'nock';
-import SpaceCatSdk from 'spacecat-sdk/src/sdk.js';
-import fs from 'fs';
-import path from 'path';
 import { brokenBacklinksAudit } from '../assessment/brokenBacklinks.js';
-import { ROOT_DIR } from '../assessment/file-lib.js';
 
 chai.use(sinonChai);
 chai.use(chaiAsPromised);
 const { expect } = chai;
 
 describe('brokenBacklinksAudit', () => {
-  const site = {
-    baseURL: 'https://space.dog',
-    gitHubURL: 'https://github.com/hlxsites/spacedog',
-  };
   const sandbox = sinon.createSandbox();
-  const spaceCatSdkGetSiteStub = sandbox.stub(SpaceCatSdk.prototype, 'getSite');
-  const ahrefsClientStub = {
-    getBacklinks: sandbox.stub(),
-    getTopPages: sandbox.stub(),
+  const seoClientStub = {
+    getBrokenBacklinks: sandbox.stub(),
   };
   const options = {
-    topPages: 1,
-    topBacklinks: 1,
-    ahrefsClient: ahrefsClientStub,
+    topBacklinks: 50,
     hlxSiteURL: 'main--spacedog--hlxsites.hlx.live',
     siteAuditURL: 'www.space.dog',
   };
 
-  beforeEach(() => {
-    spaceCatSdkGetSiteStub.resolves(site);
-    nock('https://main--spacedog--hlxsites.hlx.live')
-      .get('/')
-      .reply(200);
-    const cacheDir = path.join(ROOT_DIR, '.http_cache');
-    if (fs.existsSync(cacheDir)) {
-      fs.rmdirSync(cacheDir, { recursive: true });
-    }
-  });
-
   afterEach(() => {
-    nock.cleanAll();
-    sinon.restore();
+    sandbox.reset();
   });
 
-  it('should handle no backlinks found', async () => {
-    ahrefsClientStub.getBacklinks.resolves({ result: { backlinks: [] } });
+  it('should return empty array when no broken backlinks found', async () => {
+    seoClientStub.getBrokenBacklinks.resolves({ result: { backlinks: [] } });
 
-    const results = await brokenBacklinksAudit(options, { ahrefsClient: ahrefsClientStub });
+    const results = await brokenBacklinksAudit(options, { seoClient: seoClientStub });
     expect(results).to.be.empty;
   });
 
-  it('should handle no top pages found', async () => {
-    ahrefsClientStub.getBacklinks.resolves({ result: { backlinks: [{ url_to: 'https://www.space.dog/how-to-chase-a-cat' }] } });
-    ahrefsClientStub.getTopPages.resolves({ result: { pages: [] } });
+  it('should return empty array when result is missing', async () => {
+    seoClientStub.getBrokenBacklinks.resolves({ result: {} });
 
-    nock('https://main--spacedog--hlxsites.hlx.live')
-      .get('/how-to-chase-a-cat')
-      .reply(200);
-
-    options.onlyBacklinksInTopPages = true;
-
-    const results = await brokenBacklinksAudit(options, { ahrefsClient: ahrefsClientStub });
+    const results = await brokenBacklinksAudit(options, { seoClient: seoClientStub });
     expect(results).to.be.empty;
   });
 
-  it('should handle valid backlinks', async () => {
-    ahrefsClientStub.getBacklinks.resolves({ result: { backlinks: [{ url_to: 'https://www.space.dog/how-to-chase-a-cat' }] } });
-    ahrefsClientStub.getTopPages.resolves({ result: { pages: [{ url: 'https://www.space.dog/how-to-chase-a-cat' }] } });
-
-    nock('https://main--spacedog--hlxsites.hlx.live')
-      .get('/how-to-chase-a-cat')
-      .reply(200);
-
-    const results = await brokenBacklinksAudit(options, { ahrefsClient: ahrefsClientStub });
-    expect(results).to.be.empty;
-  });
-
-  it('should handle broken backlinks', async () => {
+  it('should return mapped broken backlinks with dev URL substitution', async () => {
     const backlink = {
       url_to: 'https://www.space.dog/how-to-float-around-your-tail',
       url_from: 'https://www.tutorials.dog/space-dogs-101',
       title: 'What every space dog should know',
+      traffic_domain: 42,
     };
-    ahrefsClientStub.getBacklinks.resolves({
-      result: {
-        backlinks: [backlink],
-      },
-    });
-    ahrefsClientStub.getTopPages.resolves({ result: { pages: [{ url: 'https://www.space.dog/how-to-float-around-your-tail' }] } });
+    seoClientStub.getBrokenBacklinks.resolves({ result: { backlinks: [backlink] } });
 
-    nock('https://main--spacedog--hlxsites.hlx.live')
-      .get('/how-to-float-around-your-tail')
-      .reply(404);
-
-    const results = await brokenBacklinksAudit(options, { ahrefsClient: ahrefsClientStub });
+    const results = await brokenBacklinksAudit(options, { seoClient: seoClientStub });
     expect(results).to.have.lengthOf(1);
     expect(results[0]).to.deep.equal({
+      ...backlink,
       original_url_to: backlink.url_to,
-      title: backlink.title,
-      url_from: backlink.url_from,
       url_to: 'https://main--spacedog--hlxsites.hlx.live/how-to-float-around-your-tail',
     });
+  });
+
+  it('should pass topBacklinks limit to seoClient', async () => {
+    seoClientStub.getBrokenBacklinks.resolves({ result: { backlinks: [] } });
+
+    await brokenBacklinksAudit(options, { seoClient: seoClientStub });
+    expect(seoClientStub.getBrokenBacklinks).to.have.been.calledWith(
+      options.siteAuditURL,
+      options.topBacklinks,
+    );
   });
 });
