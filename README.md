@@ -4,10 +4,13 @@ Misc SEO research
 ## Setup
 Create .env file with the following content:
 ```
-SPACECAT_API_KEY=
-AHREFS_API_KEY=
+SPACECAT_SESSION_TOKEN=
+SEO_API_KEY=
+SEO_API_BASE_URL=https://api.semrush.com
 ```
-Retrieve the values from [Vault](https://vault-amer.adobe.net/ui/vault/secrets/aem_exp_success_eng/show/spacecat/seo).
+- `SPACECAT_SESSION_TOKEN`: IMS JWT session token. Sign in at [SpaceCat](https://spacecat.experiencecloud.live), then copy the token from your browser's `Authorization` request header (DevTools → Network tab).
+- `SEO_API_KEY`: Semrush API key. Retrieve from [Vault](https://vault-amer.adobe.net/ui/vault/secrets/aem_exp_success_eng/show/spacecat/seo).
+- `SEO_API_BASE_URL`: Semrush API base URL (default shown above, no trailing slash).
 
 Run `npm install` to install dependencies.
 
@@ -43,10 +46,7 @@ The following options are available for the assessments.
 They can be used either for running a single assessment or to run all assessments.
 If they are used to run all assessments, some options will only be used by their relevant assessments.
 
-- `topBacklinks=<number>` - Number of top backlinks (default 200), to run the audit for
-- `topPages=<number>` - Number of top pages (default 200), based on estimated organic traffic, to filter the backlinks
-- `onlyBacklinksInTopPages=<boolean>` - Only check backlinks that are in the top pages (default true)
-- `devBaseURL=<devBaseURL>` - Base URL of the development environment on which the backlinks should be checked. 
-- `sitemap=<sitemapUrl>` - Not used for now. Specify a specific sitemap location (default fetched from robots.txt or 
-  /sitemap.xml), especially useful for page in development as they are not listed yet in the robots.txt or sitemap_index.xml,
- to use instead of the top pages from Ahrefs
+- `topBacklinks=<number>` - Max number of broken backlinks to return from Semrush (default 200, max 100 per Semrush API)
+- `devBaseURL=<devBaseURL>` - Base URL of the development environment on which the backlinks should be checked.
+- `sitemap=<sitemapUrl>` - Not used for now. Specify a specific sitemap location (default fetched from robots.txt or
+  /sitemap.xml), especially useful for pages in development not yet listed in the robots.txt or sitemap_index.xml.

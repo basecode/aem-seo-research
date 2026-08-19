@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 import fs from 'fs';
-import SpaceCatSdk from 'spacecat-sdk/src/sdk.js';
+import { Buffer } from 'buffer';
+import fetch from 'node-fetch';
 import { json2csv } from 'json-2-csv';
 import path from 'path';
 import { composeAuditURL } from '@adobe/spacecat-shared-utils';
@@ -97,16 +98,41 @@ const setup = async () => {
     fs.mkdirSync(OUTPUT_DIR);
   }
 
-  console.log('Check if URL is qualified to be assessed. Needs to be part of spacecat catalogue');
-  const spaceCatSdk = new SpaceCatSdk(
-    { apiBaseUrl: SPACECAT_API_BASE_URL, apiKey: process.env.SPACECAT_API_KEY },
-  );
-  options.site = await spaceCatSdk.getSite(options.baseURL);
-  if (options.site.gitHubURL) {
-    options.hlxSiteURL = await gitHubURLToHlxSite(options.site.gitHubURL);
+  if (process.env.SPACECAT_SESSION_TOKEN) {
+    const lookupURLs = [options.baseURL];
+    const wwwStripped = options.baseURL.replace(/^(https?:\/\/)www\./, '$1');
+    if (wwwStripped !== options.baseURL) lookupURLs.push(wwwStripped);
+
+    let found = false;
+    for (const lookupURL of lookupURLs) {
+      const encodedURL = Buffer.from(lookupURL).toString('base64');
+      // eslint-disable-next-line no-await-in-loop
+      const siteResponse = await fetch(`${SPACECAT_API_BASE_URL}/sites/by-base-url/${encodedURL}`, {
+        headers: {
+          Authorization: `Bearer ${process.env.SPACECAT_SESSION_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (siteResponse.ok) {
+        // eslint-disable-next-line no-await-in-loop
+        options.site = await siteResponse.json();
+        if (options.site.gitHubURL) {
+          // eslint-disable-next-line no-await-in-loop
+          options.hlxSiteURL = await gitHubURLToHlxSite(options.site.gitHubURL);
+        }
+        console.log(`Site found in SpaceCat catalogue: ${options.baseURL}`);
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      console.warn(`Site not found in SpaceCat catalogue, continuing without SpaceCat metadata.`);
+    }
+  } else {
+    console.warn('SPACECAT_SESSION_TOKEN not set, skipping SpaceCat lookup.');
   }
 
-  const siteAuditUrl = await composeAuditURL(options.site.baseURL);
+  const siteAuditUrl = await composeAuditURL(options.site?.baseURL || options.baseURL);
   options.siteAuditURL = siteAuditUrl.replace(/\.html$/, '');
   if (options.devBaseURL) {
     options.devAuditURL = await composeAuditURL(options.devBaseURL);

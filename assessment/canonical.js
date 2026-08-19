@@ -11,7 +11,7 @@
  */
 
 import * as cheerio from 'cheerio';
-import AhrefsAPIClient from 'spacecat-audit-worker/src/support/ahrefs-client.js';
+import SeoClient from '@adobe/mysticat-shared-seo-client';
 import Assessment from './libs/assessment-lib.js';
 import { fetchAllPages } from './sitemap.js';
 import HttpClient from './libs/fetch-client.js';
@@ -131,13 +131,10 @@ const canonicalAudit = async (options, assessment) => {
   console.log(`Fetching pages on audit url ${siteAuditURL}, from sitemap ${sitemap ? `provided at ${sitemap}` : ''}`);
   const sitemapUrls = await fetchAllPages(baseURL, sitemap);
 
-  console.log(`Fetching top ${topPages} pages from Ahrefs`);
-  const ahrefsClient = new AhrefsAPIClient({
-    apiKey: process.env.AHREFS_API_KEY,
-    apiBaseUrl: 'https://api.ahrefs.com/v3',
-  }, httpClient.getFetch());
+  console.log(`Fetching top ${topPages} pages from Semrush`);
+  const seoClient = SeoClient.createFrom({ env: process.env, log: console });
 
-  const fetchTopPages = async (url) => ahrefsClient.getTopPages(url, topPages);
+  const fetchTopPages = async (url) => seoClient.getTopPages(url, { limit: topPages });
 
   const responseNoWWW = await fetchTopPages(siteAuditURL.replace(/^www\./, ''));
   const responseWithWWW = siteAuditURL.startsWith('www.') ? await fetchTopPages(siteAuditURL) : await fetchTopPages(`www.${siteAuditURL}`);

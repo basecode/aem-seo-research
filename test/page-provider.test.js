@@ -24,11 +24,11 @@ chai.use(chaiAsPromised);
 
 describe('PageProvider', () => {
   const sandbox = sinon.createSandbox();
-  let ahrefsClientStub;
+  let seoClientStub;
   let site;
 
   beforeEach(() => {
-    ahrefsClientStub = {
+    seoClientStub = {
       getTopPages: sandbox.stub(),
     };
     site = {
@@ -49,17 +49,17 @@ describe('PageProvider', () => {
   });
 
   describe('getPagesOfInterest', () => {
-    it('should return empty array if no ahrefs client is provided', async () => {
+    it('should return empty array if no seo client is provided', async () => {
       const pageProvider = new PageProvider({});
       const result = await pageProvider.getPagesOfInterest(site);
       expect(result).to.be.an('array').that.is.empty;
     });
 
-    it('should return pages of interest from ahrefs with prod and dev url from gitHubURL if set', async () => {
-      ahrefsClientStub.getTopPages.resolves({ result: { pages: [{ url: 'https://www.space.dog/how-to-chase-a-cat' }] } });
+    it('should return pages of interest from semrush with prod and dev url from gitHubURL if set', async () => {
+      seoClientStub.getTopPages.resolves({ result: { pages: [{ url: 'https://www.space.dog/how-to-chase-a-cat' }] } });
       site.gitHubURL = 'https://github.com/hlxsites/spacedog';
 
-      const pageProvider = new PageProvider({ ahrefsClient: ahrefsClientStub });
+      const pageProvider = new PageProvider({ seoClient: seoClientStub });
       const result = await pageProvider.getPagesOfInterest(site, { hlxSiteURL: 'main--spacedog--hlxsites.hlx.live' });
 
       expect(result).to.be.an('array').that.is.not.empty;
@@ -67,11 +67,11 @@ describe('PageProvider', () => {
       expect(result[0]).to.have.property('devUrl', 'https://main--spacedog--hlxsites.hlx.live/how-to-chase-a-cat');
     });
 
-    it('should return pages of interest from ahrefs with prod and dev url the same if gitHubURL is not set', async () => {
-      ahrefsClientStub.getTopPages.resolves({ result: { pages: [{ url: 'https://www.space.dog/how-to-chase-a-cat' }] } });
+    it('should return pages of interest from semrush with prod and dev url the same if gitHubURL is not set', async () => {
+      seoClientStub.getTopPages.resolves({ result: { pages: [{ url: 'https://www.space.dog/how-to-chase-a-cat' }] } });
       site.gitHubURL = undefined;
 
-      const pageProvider = new PageProvider({ ahrefsClient: ahrefsClientStub });
+      const pageProvider = new PageProvider({ seoClient: seoClientStub });
       const result = await pageProvider.getPagesOfInterest(site);
 
       expect(result).to.be.an('array').that.is.not.empty;

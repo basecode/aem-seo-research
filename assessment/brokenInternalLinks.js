@@ -11,7 +11,7 @@
  */
 
 import * as cheerio from 'cheerio';
-import AhrefsAPIClient from 'spacecat-audit-worker/src/support/ahrefs-client.js';
+import SeoClient from '@adobe/mysticat-shared-seo-client';
 import Assessment from './libs/assessment-lib.js';
 import HttpClient from './libs/fetch-client.js';
 import PageProvider from './libs/page-provider.js';
@@ -87,13 +87,10 @@ async function checkForBrokenInternalLinks(url, assessment) {
   });
 }
 async function brokenInternalLinksAudit(assessment, options) {
-  const ahrefsClient = new AhrefsAPIClient({
-    apiKey: process.env.AHREFS_API_KEY,
-    apiBaseUrl: 'https://api.ahrefs.com/v3',
-  }, httpClient.getFetch());
+  const seoClient = SeoClient.createFrom({ env: process.env, log: console });
 
   const pageProvider = new PageProvider({
-    ahrefsClient,
+    seoClient,
   });
 
   const pages = await pageProvider
