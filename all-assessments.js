@@ -98,21 +98,29 @@ const setup = async () => {
     fs.mkdirSync(OUTPUT_DIR);
   }
 
-  console.log('Check if URL is qualified to be assessed. Needs to be part of spacecat catalogue');
-  const encodedURL = Buffer.from(options.baseURL).toString('base64');
-  const siteResponse = await fetch(`${SPACECAT_API_BASE_URL}/sites/by-base-url/${encodedURL}`, {
-    headers: {
-      Authorization: `Bearer ${process.env.SPACECAT_SESSION_TOKEN}`,
-      'Content-Type': 'application/json',
-    },
-  });
-  if (!siteResponse.ok) throw new Error(`Failed to fetch site for ${options.baseURL}: HTTP ${siteResponse.status}`);
-  options.site = await siteResponse.json();
-  if (options.site.gitHubURL) {
-    options.hlxSiteURL = await gitHubURLToHlxSite(options.site.gitHubURL);
+  if (process.env.SPACECAT_SESSION_TOKEN) {
+    const lookupURL = options.baseURL.replace(/^(https?:\/\/)www\./, '$1');
+    const encodedURL = Buffer.from(lookupURL).toString('base64');
+    const siteResponse = await fetch(`${SPACECAT_API_BASE_URL}/sites/by-base-url/${encodedURL}`, {
+      headers: {
+        Authorization: `Bearer ${process.env.SPACECAT_SESSION_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (siteResponse.ok) {
+      options.site = await siteResponse.json();
+      if (options.site.gitHubURL) {
+        options.hlxSiteURL = await gitHubURLToHlxSite(options.site.gitHubURL);
+      }
+      console.log(`Site found in SpaceCat catalogue: ${options.baseURL}`);
+    } else {
+      console.warn(`Site not found in SpaceCat catalogue (HTTP ${siteResponse.status}), continuing without SpaceCat metadata.`);
+    }
+  } else {
+    console.warn('SPACECAT_SESSION_TOKEN not set, skipping SpaceCat lookup.');
   }
 
-  const siteAuditUrl = await composeAuditURL(options.site.baseURL);
+  const siteAuditUrl = await composeAuditURL(options.site?.baseURL || options.baseURL);
   options.siteAuditURL = siteAuditUrl.replace(/\.html$/, '');
   if (options.devBaseURL) {
     options.devAuditURL = await composeAuditURL(options.devBaseURL);

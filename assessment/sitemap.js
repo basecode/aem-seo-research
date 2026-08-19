@@ -256,7 +256,8 @@ export async function fetchSitemapsFromSource(sources, origin) {
   const sitemapFetchPromises = sources.map(async (sitemapUrl) => {
     try {
       try {
-        const fetchedXml = await fetchSitemapXml(sitemapUrl);
+        const fetchUrl = typeof sitemapUrl === 'string' ? sitemapUrl : sitemapUrl.url;
+        const fetchedXml = await fetchSitemapXml(fetchUrl);
         return await parseSitemap(fetchedXml, sitemapUrl);
       } catch (fetchError) {
         return { url: sitemapUrl.url, source: sitemapUrl.source, error: fetchError.message };
